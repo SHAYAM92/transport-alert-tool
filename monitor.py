@@ -5,6 +5,7 @@ import re
 import sqlite3
 import threading
 import time
+import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urljoin
@@ -24,16 +25,20 @@ disable_warnings(InsecureRequestWarning)
 
 DEFAULT_SOURCES = [
     {
-        "name": "Southern Railway Press Releases",
-        "url": "https://sr.indianrailways.gov.in/documents/press-release",
-        "fetch_url": "https://103.252.143.41/documents/press-release",
-        "fetch_host": "sr.indianrailways.gov.in",
+        "name": "Google News - Tambaram Srivilliputhur special trains",
+        "url": (
+            "https://news.google.com/rss/search?"
+            "q=Tambaram+Srivilliputhur+special+train"
+            "&hl=en-IN&gl=IN&ceid=IN:en"
+        ),
     },
     {
-        "name": "Tamil Nadu Government Press Releases",
-        "url": "https://www.tn.gov.in/press_release.php",
-        "fetch_url": "https://103.59.65.104/press_release.php",
-        "fetch_host": "www.tn.gov.in",
+        "name": "Google News - Tambaram Srivilliputhur special buses",
+        "url": (
+            "https://news.google.com/rss/search?"
+            "q=Tambaram+Srivilliputhur+special+bus"
+            "&hl=en-IN&gl=IN&ceid=IN:en"
+        ),
     },
     {
         "name": "TNSTC / SETC",
@@ -169,6 +174,22 @@ def extract_candidates(source_url: str, html: str) -> list[tuple[str, str]]:
         if text and is_relevant(text) and text.lower() not in seen:
             candidates.append((text, source_url))
             seen.add(text.lower())
+
+    return candidates
+
+
+def extract_rss_candidates(source_url: str, xml: str) -> list[tuple[str, str]]:
+    root = ET.fromstring(xml)
+    candidates: list[tuple[str, str]] = []
+    seen: set[str] = set()
+
+    for item in root.findall(".//item"):
+        title = normalize_text(item.findtext("title", default=""))
+        link = normalize_text(item.findtext("link", default="")) or source_url
+        key = title.lower()
+        if title and is_relevant(title) and key not in seen:
+            candidates.append((title, link))
+            seen.add(key)
 
     return candidates
 
@@ -442,7 +463,10 @@ def run_monitor() -> dict[str, object]:
                     source.get("fetch_url"),
                     source.get("fetch_host"),
                 )
-                candidates = extract_candidates(source_url, response.text)
+                if "news.google.com/rss/" in source_url:
+                    candidates = extract_rss_candidates(source_url, response.text)
+                else:
+                    candidates = extract_candidates(source_url, response.text)
 
                 for text, candidate_url in candidates:
                     alert = parse_alert(source_name, candidate_url, text)
@@ -471,7 +495,7 @@ def run_monitor() -> dict[str, object]:
                         "error": message,
                     }
                 )
-            except (ValueError, json.JSONDecodeError) as error:
+            except (ValueError, json.JSONDecodeError, ET.ParseError) as error:
                 message = str(error)
                 update_source_status(source_name, source_url, "error", 0, message)
                 source_results.append(
