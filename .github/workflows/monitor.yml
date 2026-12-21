@@ -1,0 +1,43 @@
+name: Run transport monitor
+
+on:
+  schedule:
+    - cron: "0 4,16 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    env:
+      DB_PATH: data/alerts.db
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Restore alert database
+        uses: actions/cache@v4
+        with:
+          path: data/alerts.db
+          key: transport-alert-db-${{ github.run_id }}
+          restore-keys: |
+            transport-alert-db-
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Run transport monitor
+        run: |
+          python -c "from monitor import run_monitor; result = run_monitor(); print(result); raise SystemExit(0 if result['status'] == 'completed' else 1)"

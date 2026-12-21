@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tambaram → Srivilliputhur Alerts</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, sans-serif; }
+    body { margin: 0; background: #f4f6f8; color: #17202a; }
+    header { background: #123b5d; color: white; padding: 1.5rem 2rem; }
+    main { max-width: 1100px; margin: 2rem auto; padding: 0 1rem; }
+    .toolbar { display: flex; gap: 1rem; align-items: center; margin-bottom: 1rem; }
+    button { border: 0; border-radius: .4rem; padding: .7rem 1rem; background: #008b6a; color: white; cursor: pointer; }
+    button:disabled { opacity: .6; cursor: wait; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; }
+    .card { background: white; border-radius: .6rem; padding: 1rem; box-shadow: 0 1px 4px #0002; }
+    .status-ok { color: #087c5b; }
+    .status-error { color: #b42318; }
+    .alert { margin-top: 1rem; border-left: .35rem solid #008b6a; }
+    .alert h3 { margin-top: 0; }
+    .muted { color: #5d6d7e; }
+    a { color: #075ea8; }
+    #message { min-height: 1.5rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Tambaram ↔ Srivilliputhur Special Transport Alerts</h1>
+    <p>Official Southern Railway, TNSTC, SETC and Tamil Nadu government announcements</p>
+  </header>
+  <main>
+    <div class="toolbar">
+      <button id="run">Check announcements now</button>
+      <span id="message" aria-live="polite"></span>
+    </div>
+
+    <h2>Source status</h2>
+    <div class="grid">
+      {% for source in status.sources %}
+      <section class="card">
+        <strong>{{ source.source_name }}</strong>
+        <p class="status-{{ source.status }}">{{ source.status }}</p>
+        <p class="muted">Last checked: {{ source.last_checked }}</p>
+        <p>New alerts in last check: {{ source.alert_count }}</p>
+        {% if source.error %}<p class="status-error">{{ source.error }}</p>{% endif %}
+      </section>
+      {% else %}
+      <p>No source checks yet. Run the monitor to start.</p>
+      {% endfor %}
+    </div>
+
+    <h2>Alerts ({{ status.alert_count }})</h2>
+    {% for alert in alerts %}
+    <article class="card alert">
+      <h3>{{ alert.service_type }} — {{ alert.name }} — {{ alert.number }}</h3>
+      <p><strong>Departure:</strong> {{ alert.departure }}</p>
+      <p><strong>Boarding:</strong> {{ alert.boarding }}</p>
+      <p><strong>Destination:</strong> {{ alert.destination }}</p>
+      <p><strong>Route:</strong> {{ alert.route }}</p>
+      <p><strong>Availability:</strong> {{ alert.availability }}</p>
+      <p><strong>Booking:</strong> <a href="{{ alert.booking_link }}" target="_blank" rel="noopener">Official booking link</a></p>
+      <p><strong>Announcement source:</strong> <a href="{{ alert.source_url }}" target="_blank" rel="noopener">{{ alert.source_name }}</a></p>
+      <p><strong>Telegram:</strong> {{ alert.notification_status }}</p>
+      <p>{{ alert.announcement }}</p>
+    </article>
+    {% else %}
+    <p>No matching announcements recorded yet.</p>
+    {% endfor %}
+  </main>
+  <script>
+    const button = document.getElementById("run");
+    const message = document.getElementById("message");
+    button.addEventListener("click", async () => {
+      button.disabled = true;
+      message.textContent = "Checking official sources...";
+      try {
+        const response = await fetch("/api/run", { method: "POST" });
+        const result = await response.json();
+        message.textContent = `${result.new_alerts} new alert(s) found.`;
+        setTimeout(() => location.reload(), 700);
+      } catch (error) {
+        message.textContent = `Check failed: ${error}`;
+      } finally {
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
