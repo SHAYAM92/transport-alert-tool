@@ -4,6 +4,7 @@ import os
 import re
 import sqlite3
 import threading
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urljoin
@@ -21,7 +22,7 @@ RUN_LOCK = threading.Lock()
 DEFAULT_SOURCES = [
     {
         "name": "Southern Railway Press Releases",
-        "url": "https://sr.indianrailways.gov.in/",
+        "url": "https://sr.indianrailways.gov.in/documents/press-release",
     },
     {
         "name": "Tamil Nadu Government Press Releases",
@@ -163,6 +164,24 @@ def extract_candidates(source_url: str, html: str) -> list[tuple[str, str]]:
             seen.add(text.lower())
 
     return candidates
+
+
+def fetch_source(source_url: str) -> requests.Response:
+    for attempt in range(3):
+        try:
+            response = requests.get(
+                source_url,
+                headers={"User-Agent": "Tambaram-Srivilliputhur-Alert/1.0"},
+                timeout=(15, 45),
+            )
+            response.raise_for_status()
+            return response
+        except requests.RequestException:
+            if attempt == 2:
+                raise
+            time.sleep(2**attempt)
+
+    raise RuntimeError("Source request failed unexpectedly")
 
 
 def parse_departure(text: str) -> str:
@@ -395,12 +414,7 @@ def run_monitor() -> dict[str, object]:
             alert_count = 0
 
             try:
-                response = requests.get(
-                    source_url,
-                    headers={"User-Agent": "Tambaram-Srivilliputhur-Alert/1.0"},
-                    timeout=20,
-                )
-                response.raise_for_status()
+                response = fetch_source(source_url)
                 candidates = extract_candidates(source_url, response.text)
 
                 for text, candidate_url in candidates:
