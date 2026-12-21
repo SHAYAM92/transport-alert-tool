@@ -1,7 +1,7 @@
 # Tambaram ↔ Srivilliputhur Special Transport Alerts
 
-This free-stack tool checks official Southern Railway, Tamil Nadu government,
-TNSTC and SETC pages for special train/bus announcements. It saves alerts in
+This free-stack tool checks Google News RSS discovery feeds and the TNSTC /
+SETC booking page for special train/bus announcements. It saves alerts in
 SQLite, shows them on a local web dashboard and can send them through a
 Telegram bot.
 
@@ -60,7 +60,7 @@ Without Telegram credentials, the dashboard still records alerts; its
 
 ## Source configuration
 
-The default official pages are in `monitor.py`. To replace them, set
+The default discovery sources are in `monitor.py`. To replace them, set
 `SOURCES_JSON` to a JSON array:
 
 ```json
