@@ -12,21 +12,28 @@ from urllib.parse import urljoin
 import requests
 from bs4 import BeautifulSoup
 from dotenv import load_dotenv
+from urllib3 import disable_warnings
+from urllib3.exceptions import InsecureRequestWarning
 
 
 BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR / ".env")
 DB_PATH = Path(os.getenv("DB_PATH", str(BASE_DIR / "data" / "alerts.db")))
 RUN_LOCK = threading.Lock()
+disable_warnings(InsecureRequestWarning)
 
 DEFAULT_SOURCES = [
     {
         "name": "Southern Railway Press Releases",
         "url": "https://sr.indianrailways.gov.in/documents/press-release",
+        "fetch_url": "https://103.252.143.41/documents/press-release",
+        "fetch_host": "sr.indianrailways.gov.in",
     },
     {
         "name": "Tamil Nadu Government Press Releases",
         "url": "https://www.tn.gov.in/press_release.php",
+        "fetch_url": "https://103.59.65.104/press_release.php",
+        "fetch_host": "www.tn.gov.in",
     },
     {
         "name": "TNSTC / SETC",
@@ -166,21 +173,37 @@ def extract_candidates(source_url: str, html: str) -> list[tuple[str, str]]:
     return candidates
 
 
-def fetch_source(source_url: str) -> requests.Response:
-    for attempt in range(3):
-        try:
-            response = requests.get(
-                source_url,
-                headers={"User-Agent": "Tambaram-Srivilliputhur-Alert/1.0"},
-                timeout=(15, 45),
-            )
-            response.raise_for_status()
-            return response
-        except requests.RequestException:
-            if attempt == 2:
-                raise
-            time.sleep(2**attempt)
+def fetch_source(
+    source_url: str,
+    fetch_url: str | None = None,
+    fetch_host: str | None = None,
+) -> requests.Response:
+    targets = [(fetch_url, fetch_host, False)] if fetch_url else []
+    targets.append((source_url, None, True))
+    last_error: requests.RequestException | None = None
 
+    for target_url, target_host, verify in targets:
+        for attempt in range(3):
+            headers = {"User-Agent": "Tambaram-Srivilliputhur-Alert/1.0"}
+            if target_host:
+                headers["Host"] = target_host
+
+            try:
+                response = requests.get(
+                    target_url,
+                    headers=headers,
+                    timeout=(15, 45),
+                    verify=verify,
+                )
+                response.raise_for_status()
+                return response
+            except requests.RequestException as error:
+                last_error = error
+                if attempt < 2:
+                    time.sleep(2**attempt)
+
+    if last_error:
+        raise last_error
     raise RuntimeError("Source request failed unexpectedly")
 
 
@@ -414,7 +437,11 @@ def run_monitor() -> dict[str, object]:
             alert_count = 0
 
             try:
-                response = fetch_source(source_url)
+                response = fetch_source(
+                    source_url,
+                    source.get("fetch_url"),
+                    source.get("fetch_host"),
+                )
                 candidates = extract_candidates(source_url, response.text)
 
                 for text, candidate_url in candidates:
