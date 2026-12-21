@@ -7,11 +7,20 @@ on:
 
 permissions:
   contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
 
 jobs:
-  monitor:
+  monitor-and-deploy:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
 
     env:
       DB_PATH: data/alerts.db
@@ -41,3 +50,15 @@ jobs:
       - name: Run transport monitor
         run: |
           python -c "from monitor import run_monitor; result = run_monitor(); print(result); raise SystemExit(0 if result['status'] == 'completed' else 1)"
+
+      - name: Generate static dashboard
+        run: python generate_dashboard.py
+
+      - name: Upload dashboard artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Deploy dashboard to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

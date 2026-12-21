@@ -29,10 +29,12 @@
     <p>Official Southern Railway, TNSTC, SETC and Tamil Nadu government announcements</p>
   </header>
   <main>
+    {% if enable_run %}
     <div class="toolbar">
       <button id="run">Check announcements now</button>
       <span id="message" aria-live="polite"></span>
     </div>
+    {% endif %}
 
     <h2>Source status</h2>
     <div class="grid">
@@ -67,6 +69,7 @@
     <p>No matching announcements recorded yet.</p>
     {% endfor %}
   </main>
+  {% if enable_run %}
   <script>
     const button = document.getElementById("run");
     const message = document.getElementById("message");
@@ -85,5 +88,6 @@
       }
     });
   </script>
+  {% endif %}
 </body>
 </html>

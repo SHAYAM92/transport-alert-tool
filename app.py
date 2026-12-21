@@ -34,6 +34,7 @@ def dashboard():
         "index.html",
         alerts=get_alerts(),
         status=get_status(),
+        enable_run=True,
     )
 
 

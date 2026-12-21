@@ -35,7 +35,8 @@ Use **Check announcements now** for an immediate check.
 ## GitHub Actions automation
 
 The included workflow runs the monitor twice daily at 04:00 and 16:00 UTC and
-also supports manual runs from the repository's **Actions** tab.
+also supports manual runs from the repository's **Actions** tab. It generates
+the dashboard from the SQLite database and deploys it to GitHub Pages.
 
 For Telegram delivery, add these repository secrets under **Settings →
 Secrets and variables → Actions**:
